@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css" />
     <script src="https://cdn.plyr.io/3.7.8/plyr.polyfilled.js"></script>
 
-    <!-- Monetag In-Page Push / Banner / Script (Replace with your actual Monetag tag) -->
+    <!-- Monetag Ad Script Placeholder (Uncomment when you get your Monetag tag) -->
     <!-- <script src="//your-monetag-tag.js"></script> -->
 
     <style>
@@ -20,7 +20,7 @@
             --bg-color: var(--tg-theme-bg-color, #0f172a);
             --card-bg: var(--tg-theme-secondary-bg-color, #1e293b);
             --text-color: var(--tg-theme-text-color, #f8fafc);
-            --btn-color: var(--tg-theme-button-color, #3b82f6);
+            --btn-color: var(--tg-theme-button-color, #2563eb);
             --btn-text: var(--tg-theme-button-text-color, #ffffff);
             --border-color: #334155;
         }
@@ -32,7 +32,7 @@
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-color);
             display: flex;
@@ -51,11 +51,11 @@
 
         .header {
             text-align: center;
-            padding: 12px 0;
+            padding: 10px 0;
         }
 
         .header h1 {
-            font-size: 20px;
+            font-size: 22px;
             font-weight: 700;
         }
 
@@ -70,20 +70,21 @@
             border-radius: 12px;
             padding: 16px;
             border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
 
         .input-group {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 12px;
         }
 
         input[type="text"] {
             width: 100%;
-            padding: 12px 14px;
+            padding: 14px;
             border-radius: 8px;
             border: 1px solid var(--border-color);
-            background: rgba(0, 0, 0, 0.2);
+            background: rgba(0, 0, 0, 0.25);
             color: var(--text-color);
             font-size: 14px;
             outline: none;
@@ -95,13 +96,13 @@
 
         .btn {
             width: 100%;
-            padding: 12px;
+            padding: 13px;
             border: none;
             border-radius: 8px;
             font-size: 15px;
             font-weight: 600;
             cursor: pointer;
-            transition: opacity 0.2s;
+            transition: all 0.2s ease;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -116,11 +117,12 @@
         .btn-download {
             background-color: #10b981;
             color: #ffffff;
-            margin-top: 12px;
+            margin-top: 10px;
         }
 
         .btn:active {
-            opacity: 0.8;
+            transform: scale(0.98);
+            opacity: 0.9;
         }
 
         .btn:disabled {
@@ -142,11 +144,28 @@
         .status {
             text-align: center;
             font-size: 13px;
-            min-height: 18px;
+            min-height: 20px;
         }
         
         .error {
             color: #ef4444;
+            font-weight: 500;
+        }
+
+        .badge-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center;
+            margin-top: 4px;
+        }
+
+        .badge {
+            font-size: 11px;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 4px 8px;
+            border-radius: 4px;
+            opacity: 0.8;
         }
     </style>
 </head>
@@ -154,16 +173,23 @@
 
 <div class="container">
     <div class="header">
-        <h1>🎬 Media Player & Downloader</h1>
-        <p>Paste links from TikTok, Instagram, YouTube, Twitter & more</p>
+        <h1>🎬 Video Player & Downloader</h1>
+        <div class="badge-list">
+            <span class="badge">TikTok</span>
+            <span class="badge">Instagram</span>
+            <span class="badge">YouTube</span>
+            <span class="badge">Facebook</span>
+            <span class="badge">Twitter</span>
+            <span class="badge">Terabox</span>
+        </div>
     </div>
 
     <!-- Input Form -->
     <div class="card">
         <div class="input-group">
-            <input type="text" id="videoUrlInput" placeholder="Paste video link here..." autocomplete="off" />
+            <input type="text" id="videoUrlInput" placeholder="Paste link here..." autocomplete="off" />
             <button class="btn btn-primary" id="fetchBtn" onclick="handleFetch()">
-                <span>Fetch Video</span>
+                <span>⚡ Fetch & Play</span>
             </button>
         </div>
     </div>
@@ -180,10 +206,10 @@
 </div>
 
 <script>
-    // 1. CONFIGURATION: Set your deployed backend URL here
-    const BACKEND_API_URL = "https://YOUR-UNIVERSAL-DOWNLOADER.vercel.app";
+    // Since frontend and backend are in the same repository:
+    const BACKEND_API_URL = window.location.origin;
 
-    // 2. Initialize Telegram WebApp SDK
+    // Initialize Telegram Mini App SDK
     const tg = window.Telegram.WebApp;
     if (tg) {
         tg.ready();
@@ -193,7 +219,7 @@
     let currentPlayer = null;
     let directDownloadUrl = "";
 
-    // Automatically check if a URL was passed via query parameter (?stream_url=...)
+    // Automatically trigger fetch if link is passed via query string (?url=...)
     window.addEventListener('DOMContentLoaded', () => {
         const urlParams = new URLSearchParams(window.location.search);
         const queryUrl = urlParams.get('url');
@@ -205,15 +231,18 @@
 
     function getEndpoint(url) {
         const u = url.toLowerCase();
-        if (u.includes("tiktok.com")) return "/api/tiktok/download";
-        if (u.includes("instagram.com") || u.includes("facebook.com") || u.includes("fb.watch")) return "/api/meta/download";
-        if (u.includes("twitter.com") || u.includes("x.com")) return "/api/twitter/download";
-        if (u.includes("youtube.com") || u.includes("youtu.be")) return "/api/youtube/download";
-        if (u.includes("pinterest.com") || u.includes("pin.it")) return "/api/pinterest/download";
-        if (u.includes("reddit.com")) return "/api/reddit/download";
-        if (u.includes("threads.net")) return "/api/threads/download";
-        if (u.includes("terabox")) return "/api/terabox/download";
-        return "/api/meta/download";
+        if (u.includes("tiktok.com")) return "/api/tiktok";
+        if (u.includes("instagram.com") || u.includes("facebook.com") || u.includes("fb.watch")) return "/api/meta";
+        if (u.includes("twitter.com") || u.includes("x.com")) return "/api/twitter";
+        if (u.includes("youtube.com") || u.includes("youtu.be")) return "/api/youtube";
+        if (u.includes("pinterest.com") || u.includes("pin.it")) return "/api/pinterest";
+        if (u.includes("reddit.com")) return "/api/reddit";
+        if (u.includes("threads.net")) return "/api/threads";
+        if (u.includes("terabox")) return "/api/terabox";
+        if (u.includes("capcut.com")) return "/api/capcut";
+        if (u.includes("snapchat.com")) return "/api/snapchat";
+        if (u.includes("dailymotion.com")) return "/api/dailymotion";
+        return "/api/meta";
     }
 
     async function handleFetch() {
@@ -223,11 +252,11 @@
         const playerArea = document.getElementById('playerArea');
 
         if (!input.startsWith('http://') && !input.startsWith('https://')) {
-            status.innerHTML = '<span class="error">⚠️ Please enter a valid URL</span>';
+            status.innerHTML = '<span class="error">⚠️ Please paste a valid URL starting with http:// or https://</span>';
             return;
         }
 
-        status.textContent = "⏳ Extracting media stream...";
+        status.textContent = "⏳ Resolving video stream...";
         fetchBtn.disabled = true;
         playerArea.style.display = "none";
 
@@ -238,11 +267,11 @@
             const response = await fetch(requestUrl);
             const resData = await response.json();
 
-            // Resolve video URL from universalDownloader responses
+            // Extract stream / download URL from response
             let videoUrl = "";
             if (resData.data) {
                 if (Array.isArray(resData.data) && resData.data.length > 0) {
-                    videoUrl = resData.data[0].url || resData.data[0].video;
+                    videoUrl = resData.data[0].url || resData.data[0].video || resData.data[0].download_url;
                 } else if (typeof resData.data === 'object') {
                     videoUrl = resData.data.url || resData.data.video || resData.data.download_url;
                 }
@@ -253,12 +282,12 @@
             }
 
             if (!videoUrl) {
-                throw new Error("Unable to extract video stream from this link.");
+                throw new Error("Could not extract a playable link. The post might be private or unsupported.");
             }
 
             directDownloadUrl = videoUrl;
             loadPlayer(videoUrl);
-            status.textContent = "✅ Ready to play and download!";
+            status.textContent = "✅ Video loaded successfully!";
             playerArea.style.display = "flex";
 
         } catch (err) {
@@ -287,8 +316,7 @@
     function handleDownload() {
         if (!directDownloadUrl) return;
 
-        // Monetag Ad Hook
-        // When you add Monetag Direct Links / OnClick / Interstitial scripts:
+        // Monetag / Ad Placement Hook:
         /*
         if (typeof show_monetag_ad === 'function') {
             show_monetag_ad().then(() => {
@@ -298,7 +326,7 @@
         }
         */
 
-        // Default direct download / open
+        // Open/download video in new tab
         window.open(directDownloadUrl, '_blank');
     }
 </script>
