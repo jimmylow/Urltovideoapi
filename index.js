@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
+const path = require("path");
 
 const app = express();
 
@@ -9,6 +10,11 @@ app.use(express.json());
 app.set("json spaces", 2);
 app.use(morgan("dev"));
 
+// 1. Serve static assets (CSS, JS, images)
+app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(__dirname));
+
+// 2. API Routes
 app.use("/api/bluesky", require("./routes/bluesky"));
 app.use("/api/capcut", require("./routes/capcut"));
 app.use("/api/dailymotion", require("./routes/dailymotion"));
@@ -49,16 +55,21 @@ const endpoints = [
   "/api/youtube",
 ];
 
+// 3. Serve the Web Downloader / Player Website at the root "/"
 app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
+
+// 4. Status route to check API endpoints
+app.get("/api-status", (req, res) => {
   res.status(200).json({
     success: true,
-    author: "Milan Bhandari",
-    contact: "https://www.milanb.com.np/",
     message: "Universal Downloader API is running",
     endpoints,
   });
 });
 
+// 5. 404 handler for API routes
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -66,6 +77,7 @@ app.use((req, res) => {
   });
 });
 
+// 6. Global error handler
 app.use((err, req, res, next) => {
   console.error("❌ Error:", err.message);
   res.status(500).json({
@@ -74,7 +86,13 @@ app.use((err, req, res, next) => {
   });
 });
 
+// 7. Local server runner
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+if (process.env.NODE_ENV !== "production") {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+// 8. Required for Vercel Serverless Function deployment
+module.exports = app;
